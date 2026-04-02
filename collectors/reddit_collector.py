@@ -1,6 +1,16 @@
 """
-Reddit Collector — Uses PRAW to fetch posts from relevant subreddits.
-Looks for complaints, unmet needs, and discussions relevant to our topics.
+Reddit Collector — Direct Reddit API via PRAW.
+
+STATUS: Not active. Reddit API registration is pending approval.
+        The agent currently uses reddit_via_tavily_collector.py instead.
+
+TO ACTIVATE when Reddit API is approved:
+  1. Fill in reddit_client_id, reddit_client_secret, reddit_user_agent in config.yaml
+  2. In main.py, replace:
+       from collectors.reddit_via_tavily_collector import RedditViaTavilyCollector
+     with:
+       from collectors.reddit_collector import RedditCollector
+  3. Replace RedditViaTavilyCollector(cfg) with RedditCollector(cfg)
 """
 
 import logging
@@ -26,14 +36,9 @@ class RedditCollector:
         self.min_score = cfg["reddit"].get("min_score", 5)
 
     def collect(self, topics: List[str]) -> List[Dict]:
-        """
-        Two strategies:
-        1. Browse hot/new posts in each configured subreddit
-        2. Search within subreddits using topic keywords
-        """
         items = []
 
-        # Strategy 1: Hot posts from each subreddit
+        # Hot posts from each subreddit
         for sub_name in self.subreddits:
             try:
                 subreddit = self.reddit.subreddit(sub_name)
@@ -46,10 +51,9 @@ class RedditCollector:
             except Exception as e:
                 log.warning(f"  Failed to fetch r/{sub_name}: {e}")
 
-        # Strategy 2: Search by topic keywords (uses first 3 topics to avoid rate limits)
-        search_topics = topics[:3]
-        for topic in search_topics:
-            for sub_name in self.subreddits[:4]:  # limit subreddits for search
+        # Topic searches (first 3 topics to stay within rate limits)
+        for topic in topics[:3]:
+            for sub_name in self.subreddits[:4]:
                 try:
                     subreddit = self.reddit.subreddit(sub_name)
                     for post in subreddit.search(topic, sort="relevance", limit=10):
@@ -59,7 +63,7 @@ class RedditCollector:
                 except Exception as e:
                     log.warning(f"  Reddit search failed r/{sub_name} '{topic}': {e}")
 
-        # Deduplicate by post ID within this batch
+        # Deduplicate by URL within this batch
         seen = set()
         unique = []
         for item in items:

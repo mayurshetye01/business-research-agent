@@ -1,76 +1,115 @@
 # AGENT_CONTEXT.md
 # Research Agent — Full Context for Coding Assistants
 
-> This file is intended for AI coding assistants (GitHub Copilot, Claude, GPT, etc.).
-> Read this before making any modifications to the codebase.
-> It describes the full intent, architecture, design decisions, and conventions of this project.
+> This file is for AI coding assistants (GitHub Copilot, Claude, GPT, etc.).
+> Read this before modifying any code. It covers intent, architecture,
+> design decisions, and conventions.
 
 ---
 
 ## 1. What This Project Is
 
-A **personal business research agent** built for a specific user:
+A personal business research agent for a specific user:
 - IT engineer couple moving from Germany to Goa, India in ~6 months
-- Researching business opportunities to start with a budget of ₹10–15 lakh INR
-- Key interest areas: EV battery reconditioning, second-life EV batteries, solar performance
-  monitoring, small-scale manufacturing, SME opportunities in India
-- NOT interested in: tech startups, EV charging stations, solar panel installation
+- Budget: ₹10–15 lakh INR. Team: 2 people, max 3 workers.
+- Key interests: EV battery reconditioning, second-life EV batteries, solar
+  performance monitoring, small-scale manufacturing, SME opportunities in India
+- NOT interested in: tech startups, EV charging stations, solar installation
 
-The agent runs on demand (`python main.py`), collects data from Reddit, web search, and news,
-sends everything to an LLM for deep analysis, and generates a self-contained `report.html`
-that opens in the browser. There is no web server, no cloud deployment, no continuous process.
+The agent runs on a daily schedule (7am IST), collects data from Reddit (via Tavily),
+web search, and news, sends everything to an LLM for deep analysis, generates an HTML
+report, and emails it to two recipients. Feedback (👍/👎) is collected via HTTP links
+in the email pointing to the deployed Flask server.
 
 ---
 
 ## 2. Architecture Overview
 
 ```
-main.py  (entry point, CLI args)
+scheduler.py           ← Render entry point. Runs Flask + APScheduler together.
     │
-    ├── collectors/reddit_collector.py     ← PRAW API → Reddit posts + comments
-    ├── collectors/tavily_collector.py     ← Tavily API → web search + LinkedIn public posts
-    ├── collectors/news_collector.py       ← NewsAPI → India business/tech news
+    ├── APScheduler    ← Fires run_pipeline() daily at 7:00 AM IST (01:30 UTC)
     │
-    ├── memory/store.py                    ← SQLite: dedup, findings, feedback history
-    │
-    ├── analyser/llm.py                    ← LLM call → structured JSON findings
-    │                                         Supports: Claude (Anthropic) + Gemini (Google)
-    │
-    ├── report/builder.py                  ← Generates report.html (self-contained)
-    │
-    └── feedback_server/server.py          ← Optional tiny HTTP server (port 5001)
-                                              Persists 👍/👎 from report.html to SQLite
+    └── Flask (web/app.py)
+            ├── GET /health                     ← UptimeRobot keep-alive ping
+            ├── GET /feedback?id=X&vote=up|down ← Email feedback links
+            └── GET /run?token=SECRET           ← Manual trigger from browser
+
+main.py  run_pipeline()
+    ├── collectors/reddit_via_tavily_collector.py  ← Reddit content via Tavily
+    ├── collectors/tavily_collector.py              ← General web search
+    ├── collectors/news_collector.py                ← NewsAPI
+    ├── memory/store.py                             ← Neon PostgreSQL
+    ├── analyser/llm.py                             ← Gemini or Claude
+    ├── report/builder.py                           ← HTML report generator
+    └── email/sender.py                             ← Resend email API
 ```
 
-**Data flow:**
-1. `main.py` reads `config.yaml`, parses CLI `--topics` arg
-2. All 3 collectors run, returning lists of raw dicts
-3. `memory/store.py` deduplicates against SQLite (last N days)
-4. `analyser/llm.py` sends all new items to the configured LLM in one call
-5. LLM returns a JSON array of structured findings
-6. Findings saved to SQLite; `report/builder.py` renders `report.html`
-7. User opens `report.html`, reads findings, clicks 👍/👎
-8. Feedback hits `feedback_server/server.py` → saved to SQLite
-9. Next run: feedback history is injected into LLM prompt to calibrate relevance
+**Deployment:** Render free tier web service. Single process runs Flask + APScheduler.
+**Database:** Neon (PostgreSQL). Persistent across restarts — no SQLite.
+**Email:** Resend HTTP API (not SMTP — Render blocks outbound SMTP on free tier).
+**Keep-alive:** UptimeRobot pings /health every 5 minutes to prevent Render sleep.
 
 ---
 
-## 3. Key Design Decisions (Do Not Change Without Good Reason)
+## 3. Environment Variables
 
-### 3.1 Single LLM call per run
-All collected items are sent to the LLM in ONE call. This is intentional:
-- Allows the LLM to connect dots ACROSS items (e.g. a Reddit complaint + a news item together = one finding)
-- Keeps cost predictable
-- Do not split into per-item calls — cross-item synthesis is a core feature
+All secrets live in `.env` (local) or Render dashboard (production).
+Never in `config.yaml` or committed to git.
 
-### 3.2 LLM must return valid JSON array only
-The LLM system prompt strictly instructs it to return ONLY a JSON array — no preamble,
-no markdown fences, no explanation. `analyser/llm.py` has defensive stripping of
-code fences in `_parse_response()` but the prompt must reinforce this constraint.
-If you modify the prompt, always end with: "Return ONLY a valid JSON array. No preamble."
+| Variable | Description |
+|---|---|
+| `NEON_DATABASE_URL` | Neon PostgreSQL connection string |
+| `RESEND_API_KEY` | Resend email API key |
+| `RENDER_APP_URL` | Public Render URL — used to build feedback links in emails |
+| `RUN_TOKEN` | Secret token for GET /run endpoint |
+| `PORT` | HTTP port (auto-set by Render; defaults to 5001 locally) |
 
-### 3.3 Findings have exactly these fields
-Every finding dict must have these keys (others are optional):
+See `.env.example` for format.
+
+---
+
+## 4. Key Design Decisions (Do Not Change Without Good Reason)
+
+### 4.1 Single process: Flask + APScheduler together
+`scheduler.py` runs both in one process. APScheduler runs in a background thread.
+Flask blocks the main thread. Do not split into separate processes — Render free
+tier only supports one web service.
+
+### 4.2 Single LLM call per run
+All collected items are sent to the LLM in ONE call. This allows the LLM to
+connect dots ACROSS items. Do not split into per-item calls.
+
+### 4.3 LLM must return valid JSON array only
+System prompt strictly instructs JSON-only output. `_parse_response()` defensively
+strips markdown code fences (Gemini sometimes adds them). Always end prompts with:
+"Return ONLY a valid JSON array. Nothing else."
+
+### 4.4 Feedback via plain HTTP links in email
+Email clients cannot run JavaScript. Feedback is collected via plain anchor tags:
+`<a href="https://app.onrender.com/feedback?id=X&vote=up">👍 Useful</a>`
+No JavaScript, no form — just a GET request when the user clicks the link.
+
+### 4.5 Reddit replaced by Reddit-via-Tavily
+Reddit API approval is pending. `reddit_via_tavily_collector.py` searches
+`site:reddit.com` queries via Tavily. Same output schema as the original
+`reddit_collector.py`. Swap back when Reddit API is approved by changing
+the import in `main.py`.
+
+### 4.6 No SQLite — Neon PostgreSQL only
+Render free tier has no persistent disk. SQLite would be wiped on every deploy.
+All persistence is via Neon. `MemoryStore` reads `NEON_DATABASE_URL` from env.
+
+### 4.7 Email sender uses Resend HTTP API
+Resend is used because Render free tier blocks outbound SMTP (ports 25/465/587).
+Resend free tier: 3,000 emails/month, no custom domain required.
+Recipients must be verified in the Resend dashboard (one-time setup).
+
+---
+
+## 5. Finding Schema
+
+Every finding dict must have these keys:
 ```python
 {
     "id": str,              # 8-char UUID fragment, assigned by _parse_response()
@@ -78,165 +117,18 @@ Every finding dict must have these keys (others are optional):
     "summary": str,         # 2-3 sentences, casual tone
     "deep_analysis": str,   # 4-6 sentences, connected to user context
     "so_what": str,         # 2-3 sentences, actionable
-    "relevance_tag": str,   # one of: "🟢 High", "🟡 Medium", "🔴 Tangential"
+    "relevance_tag": str,   # "🟢 High", "🟡 Medium", or "🔴 Tangential"
     "relevance_score": int, # 1-10
     "topics": list[str],
     "sources": list[str],   # URLs
     "memory_note": str,     # empty string if no memory connection
 }
 ```
-`report/builder.py` expects all these fields. Missing fields will render as empty strings.
-
-### 3.4 report.html is fully self-contained
-No external CDN links, no separate CSS files, no JS imports.
-Everything is inlined. This means the file works offline and can be archived.
-Do not add external dependencies to the report HTML.
-
-### 3.5 Feedback is dual-path
-Feedback from 👍/👎 buttons in report.html goes to:
-- **Primary:** POST to `http://localhost:5001/feedback` (feedback_server/server.py)
-- **Fallback:** `localStorage` in the browser if server is not running
-Both paths are handled in the JS inside `report/builder.py`. Do not remove either path.
-
-### 3.6 SQLite is the only database
-No PostgreSQL, no Redis, no external services. SQLite file (`agent_memory.db`) lives
-in the project root. This is intentional — simplicity, portability, no infrastructure.
-
-### 3.7 No cron, no scheduler
-The agent runs manually: `python main.py`. Do not add scheduling logic to the codebase.
-The user may add a cron job externally if desired. The code should not assume it runs
-on a schedule.
 
 ---
 
-## 4. LLM Provider System
+## 6. PostgreSQL Schema (Neon)
 
-The agent supports **two LLM providers**, switchable via `config.yaml`:
-
-```yaml
-llm:
-  provider: "gemini"        # "gemini" or "claude"
-  gemini_model: "gemini-1.5-flash"
-  claude_model: "claude-opus-4-6"
-  max_tokens: 4000
-  temperature: 0.3
-```
-
-### How provider switching works
-`analyser/llm.py` reads `cfg["llm"]["provider"]` and routes to the appropriate
-internal method: `_call_claude()` or `_call_gemini()`.
-
-Both methods receive identical `system_prompt` and `user_prompt` strings and must
-return the same raw text string (the JSON array). The parsing logic in
-`_parse_response()` is shared and provider-agnostic.
-
-### Adding a new provider
-1. Add a new `_call_<provider>()` method in `LLMAnalyser`
-2. Add the routing condition in `analyse()`
-3. Add the API key entry in `config.yaml` under `api_keys`
-4. Document it in `README.md`
-
-### Gemini API notes
-- Uses `google-generativeai` Python SDK
-- Model: `gemini-1.5-flash` (free tier: 15 RPM, 1M tokens/day)
-- Gemini does not have a native "system prompt" — the system prompt is prepended
-  to the user message as: `"[SYSTEM]\n{system}\n\n[USER]\n{user}"`
-- Gemini sometimes wraps JSON in markdown fences even when instructed not to —
-  `_parse_response()` handles this defensively
-
-### Claude API notes
-- Uses `anthropic` Python SDK
-- Model: `claude-opus-4-6` (best accuracy, paid)
-- System prompt passed as the `system=` parameter (native support)
-- More reliable at strict JSON output than Gemini
-
----
-
-## 5. Configuration Reference (`config.yaml`)
-
-```yaml
-api_keys:
-  anthropic: ""           # Anthropic API key (for Claude)
-  gemini: ""              # Google AI Studio key (for Gemini — free)
-  tavily: ""              # Tavily search API key (free tier available)
-  reddit_client_id: ""    # Reddit app client ID
-  reddit_client_secret: ""
-  reddit_user_agent: ""   # Format: "appname/1.0 by u/username"
-  newsapi: ""             # NewsAPI.org key (free tier available)
-
-business_context: |       # CRITICAL — injected into every LLM call
-  ...                     # Update this as the user's thinking evolves
-
-base_topics: []           # Searched every run regardless of CLI args
-
-reddit:
-  subreddits: []          # List of subreddit names (without r/)
-  posts_per_subreddit: 25
-  min_score: 5            # Minimum Reddit upvotes to include a post
-
-news:
-  country: "in"
-  language: "en"
-  articles_per_topic: 5
-
-tavily:
-  results_per_query: 5
-  search_depth: "advanced"   # "basic" or "advanced"
-  exclude_domains: []
-
-llm:
-  provider: "gemini"         # "gemini" or "claude"
-  gemini_model: "gemini-1.5-flash"
-  claude_model: "claude-opus-4-6"
-  max_tokens: 4000
-  temperature: 0.3
-
-report:
-  output_file: "report.html"
-  max_findings_in_summary: 5
-  title: "Business Research Report"
-
-memory:
-  db_file: "agent_memory.db"
-  dedup_window_days: 30
-  max_feedback_context: 20
-```
-
----
-
-## 6. Raw Item Schema
-
-Every collector returns a list of dicts. All dicts must have at minimum:
-
-```python
-{
-    "source": str,    # e.g. "reddit/r/india", "tavily/web", "newsapi/Economic Times"
-    "title": str,     # headline or post title
-    "content": str,   # body text, truncated to ~1500 chars
-    "url": str,       # source URL (empty string if not available)
-}
-```
-
-Optional fields (used by specific collectors):
-```python
-{
-    "score": int/float,     # Reddit upvotes or Tavily relevance score
-    "subreddit": str,       # Reddit only
-    "query": str,           # which topic query produced this item
-    "published_at": str,    # NewsAPI only, ISO datetime
-    "num_comments": int,    # Reddit only
-}
-```
-
-The `memory/store.py` dedup uses URL as the primary hash key, falling back to
-`title::source` if URL is empty.
-
----
-
-## 7. SQLite Schema
-
-### Table: `raw_items`
-Stores every collected item for deduplication.
 ```sql
 CREATE TABLE raw_items (
     id           TEXT PRIMARY KEY,   -- SHA256 hash of URL or title::source
@@ -244,104 +136,101 @@ CREATE TABLE raw_items (
     content      TEXT,
     url          TEXT,
     source       TEXT,
-    collected_at TEXT                -- ISO datetime UTC
+    collected_at TIMESTAMPTZ DEFAULT NOW()
 );
-```
 
-### Table: `findings`
-Stores LLM-produced findings and feedback.
-```sql
 CREATE TABLE findings (
-    id              TEXT PRIMARY KEY,  -- 8-char UUID fragment
+    id              TEXT PRIMARY KEY,
     title           TEXT NOT NULL,
     summary         TEXT,
     deep_analysis   TEXT,
     so_what         TEXT,
     relevance_tag   TEXT,
     relevance_score INTEGER,
-    topics          TEXT,              -- JSON array stored as string
-    sources         TEXT,              -- JSON array stored as string
+    topics          JSONB,
+    sources         JSONB,
     memory_note     TEXT,
-    created_at      TEXT,              -- ISO datetime UTC
-    feedback        TEXT DEFAULT NULL  -- "up", "down", or NULL
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    feedback        TEXT DEFAULT NULL   -- "up", "down", or NULL
 );
-```
 
-### Table: `feedback_log`
-Audit log of all feedback votes (a finding can be re-voted).
-```sql
 CREATE TABLE feedback_log (
     finding_id  TEXT,
     vote        TEXT,
-    voted_at    TEXT,
+    voted_at    TIMESTAMPTZ DEFAULT NOW(),
     PRIMARY KEY (finding_id, voted_at)
 );
 ```
 
+Tables are auto-created on first run by `MemoryStore.init_db()`.
+
 ---
 
-## 8. CLI Interface
+## 7. LLM Provider System
 
-```
-python main.py [options]
-
-Options:
-  --topics TOPIC [TOPIC ...]   Extra topics to research this run only
-  --config PATH                Path to config file (default: config.yaml)
-  --max-results N              Override max results per source
-  --skip-reddit                Skip Reddit collection
-  --skip-news                  Skip NewsAPI collection
-  --skip-tavily                Skip Tavily collection
+Switch with one line in `config.yaml`:
+```yaml
+llm:
+  provider: "gemini"    # or "claude"
 ```
 
-Examples:
+| Provider | SDK | Free? | Notes |
+|---|---|---|---|
+| `gemini` | `google-genai` | Yes | `gemini-2.0-flash`. System prompt via `system_instruction` param. |
+| `claude` | `anthropic` | No | `claude-opus-4-6`. System prompt via native `system=` param. |
+
+Adding a new provider: add `_call_<name>()` method, add routing in `analyse()`,
+add API key in `config.yaml`, document in README.
+
+---
+
+## 8. Raw Item Schema
+
+All collectors return `List[Dict]` with at minimum:
+```python
+{
+    "source": str,   # e.g. "reddit/via-tavily", "tavily/web", "newsapi/ET"
+    "title": str,
+    "content": str,  # truncated to ~1500 chars
+    "url": str,      # empty string if not available
+}
+```
+
+---
+
+## 9. CLI Interface (local testing)
+
 ```bash
-python main.py
-python main.py --topics "solid state battery India" "agri drone Goa"
-python main.py --skip-reddit --skip-news   # Tavily only, fast test
-python main.py --config config_test.yaml   # use alternate config
+python main.py                                      # full run
+python main.py --topics "water ATM India"           # extra topics
+python main.py --skip-reddit --skip-news            # Tavily only
+python main.py --skip-tavily --skip-news            # Reddit-via-Tavily only
 ```
 
----
-
-## 9. Conventions & Coding Standards
-
-- **Python 3.9+** — no walrus operator or 3.10+ features
-- **No global state** — all config passed as `cfg: dict` to constructors
-- **Logging:** use `logging.getLogger(__name__)` in every module. Log level INFO.
-  Use `log.warning()` for recoverable errors (API failures), `log.error()` for serious failures.
-- **Error handling:** collectors must catch all exceptions and log warnings — never crash main.py.
-  If a collector fails entirely, main.py continues with whatever other collectors returned.
-- **Type hints:** use them on all public methods
-- **No print() statements** — use the logger
-- **Config access pattern:** always use `.get()` with defaults, never direct key access
-  on `cfg` dicts (except top-level keys like `cfg["api_keys"]` which are always present)
+Note: `python main.py` runs the pipeline once and exits.
+`python scheduler.py` starts the long-running process for deployment.
 
 ---
 
-## 10. Known Limitations & Future Improvements
+## 10. Conventions
 
-- Reddit rate limit: 100 req/min. If hit, use `--skip-reddit` and retry next run.
-- NewsAPI free tier: articles max 1 month old, 100 req/day, localhost only.
-- Gemini JSON output: occasionally wraps in markdown fences — handled defensively.
-- Feedback server must be started manually in a separate terminal.
-- No automatic deduplication of *semantically similar* items (only URL/title hash).
-  Future improvement: embed items and use cosine similarity for semantic dedup.
-- Memory note field is LLM-generated and not verified against actual DB history.
-  Future improvement: inject actual past finding titles into prompt for real cross-referencing.
+- Python 3.9+. No walrus operator or 3.10+ features.
+- All secrets from `os.environ` — never hardcoded or in config.yaml.
+- `load_dotenv()` called at top of `main.py` and `scheduler.py`.
+- Logging: `logging.getLogger(__name__)` in every module. INFO level.
+- Collectors must catch all exceptions and log warnings — never crash pipeline.
+- No `print()` statements — use logger.
+- Config access: use `.get()` with defaults on nested dicts.
 
 ---
 
-## 11. Files That Should Never Be Committed to Git
+## 11. Files That Must Never Be Committed
 
-Add these to `.gitignore`:
 ```
+.env                 # secrets
 config.yaml          # contains API keys
-agent_memory.db      # personal research data
+agent_memory.db      # local SQLite remnant if any
 report.html          # generated output
-*.pyc
-__pycache__/
-.env
 ```
 
-Provide `config.yaml.example` (with placeholder values) for sharing.
+Safe to commit: `.env.example`, `config.yaml.example`.

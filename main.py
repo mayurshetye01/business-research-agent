@@ -1,10 +1,15 @@
 """
-Research Agent — Main Entry Point
-Usage:
+Research Agent — Core Pipeline
+Collects data, analyses with LLM, builds report, sends email.
+
+This module exposes run_pipeline() which is called by:
+  - scheduler.py  (daily schedule at 7am IST + manual /run endpoint)
+  - CLI:  python main.py  (local testing)
+
+CLI usage:
     python main.py
-    python main.py --topics "solid state battery India" "agri cold storage Goa"
-    python main.py --topics "water purification SME" --max-results 10
-    python main.py --no-email          # skip email even if SendGrid is configured
+    python main.py --topics "solid state battery India" "agri cold storage"
+    python main.py --skip-reddit --skip-news
 """
 
 import argparse
@@ -12,17 +17,13 @@ import logging
 import sys
 import os
 from datetime import datetime
+from typing import List
 
-from collectors.reddit_collector import RedditCollector
-from collectors.tavily_collector import TavilyCollector
-from collectors.news_collector import NewsCollector
-from memory.store import MemoryStore
-from analyser.llm import LLMAnalyser
-from report.builder import ReportBuilder
-from config_loader import load_config
-from notifier.email_sender import EmailSender
+import yaml
+from dotenv import load_dotenv
 
-# ── Logging setup ─────────────────────────────────────────────────────────────
+load_dotenv()
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-8s  %(message)s",
@@ -31,163 +32,151 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
+_cfg = None
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Run the business research agent."
-    )
-    parser.add_argument(
-        "--topics",
-        nargs="+",
-        metavar="TOPIC",
-        help='Extra topics to research this run. E.g. --topics "agri drone India" "water ATM rural"',
-        default=[]
-    )
-    parser.add_argument(
-        "--config",
-        default="config.yaml",
-        help="Path to config file (default: config.yaml)"
-    )
-    parser.add_argument(
-        "--max-results",
-        type=int,
-        default=None,
-        help="Override max results per source (useful for quick test runs)"
-    )
-    parser.add_argument(
-        "--skip-reddit",
-        action="store_true",
-        help="Skip Reddit collection (useful if rate-limited)"
-    )
-    parser.add_argument(
-        "--skip-news",
-        action="store_true",
-        help="Skip News API collection"
-    )
-    parser.add_argument(
-        "--skip-tavily",
-        action="store_true",
-        help="Skip Tavily web search collection"
-    )
-    parser.add_argument(
-        "--no-email",
-        action="store_true",
-        help="Skip sending the email report (overrides config even if SendGrid is set)"
-    )
-    return parser.parse_args()
+def load_config(path: str = "config.yaml") -> dict:
+    global _cfg
+    if _cfg is None:
+        with open(path, "r") as f:
+            _cfg = yaml.safe_load(f)
+    return _cfg
 
 
-def main():
-    args = parse_args()
-    cfg = load_config(args.config)
+def run_pipeline(
+    extra_topics: List[str] = None,
+    skip_reddit: bool = False,
+    skip_news: bool = False,
+    skip_tavily: bool = False,
+):
+    """
+    Main pipeline. Called by scheduler (daily + manual trigger) and CLI.
+    """
+    from collectors.reddit_via_tavily_collector import RedditViaTavilyCollector
+    from collectors.tavily_collector import TavilyCollector
+    from collectors.news_collector import NewsCollector
+    from memory.store import MemoryStore
+    from analyser.llm import LLMAnalyser
+    from report.builder import ReportBuilder
+    from email.sender import EmailSender
+
+    cfg = load_config()
 
     log.info("=" * 60)
-    log.info("  Research Agent Starting")
+    log.info("  Research Agent Pipeline Starting")
     log.info(f"  {datetime.now().strftime('%A, %d %B %Y  %H:%M')}")
     log.info("=" * 60)
 
-    # Combine base topics from config with any extra topics from CLI
     all_topics = list(cfg.get("base_topics", []))
-    if args.topics:
-        log.info(f"Extra topics from CLI: {args.topics}")
-        all_topics.extend(args.topics)
-    log.info(f"Total topics to research: {len(all_topics)}")
+    if extra_topics:
+        log.info(f"  Extra topics: {extra_topics}")
+        all_topics.extend(extra_topics)
+    log.info(f"  Total topics: {len(all_topics)}")
 
-    # ── Step 1: Initialise memory store ───────────────────────────────────────
-    log.info("\n[1/6] Initialising memory store...")
-    store = MemoryStore(cfg["memory"]["db_file"])
+    # ── 1. Memory ──────────────────────────────────────────────────────────────
+    log.info("\n[1/5] Initialising memory store...")
+    store = MemoryStore(cfg)
     store.init_db()
     feedback_context = store.get_feedback_context(
         limit=cfg["memory"]["max_feedback_context"]
     )
-    log.info(f"  Loaded {len(feedback_context['liked'])} liked and "
-             f"{len(feedback_context['disliked'])} disliked items from history")
+    log.info(f"  {len(feedback_context['liked'])} liked / "
+             f"{len(feedback_context['disliked'])} disliked in history")
 
-    # ── Step 2: Collect raw data ───────────────────────────────────────────────
-    log.info("\n[2/6] Collecting data from sources...")
+    # ── 2. Collect ─────────────────────────────────────────────────────────────
+    log.info("\n[2/5] Collecting data...")
     raw_items = []
 
-    if not args.skip_reddit:
+    if not skip_reddit:
         try:
-            reddit = RedditCollector(cfg)
-            reddit_items = reddit.collect(all_topics)
-            log.info(f"  Reddit:  {len(reddit_items)} items")
-            raw_items.extend(reddit_items)
+            reddit = RedditViaTavilyCollector(cfg)
+            items = reddit.collect(all_topics)
+            log.info(f"  Reddit-via-Tavily: {len(items)} items")
+            raw_items.extend(items)
         except Exception as e:
-            log.warning(f"  Reddit collection failed: {e}")
+            log.warning(f"  Reddit-via-Tavily failed: {e}")
     else:
-        log.info("  Reddit:  skipped")
+        log.info("  Reddit: skipped")
 
-    if not args.skip_tavily:
+    if not skip_tavily:
         try:
             tavily = TavilyCollector(cfg)
-            tavily_items = tavily.collect(all_topics)
-            log.info(f"  Tavily:  {len(tavily_items)} items")
-            raw_items.extend(tavily_items)
+            items = tavily.collect(all_topics)
+            log.info(f"  Tavily: {len(items)} items")
+            raw_items.extend(items)
         except Exception as e:
-            log.warning(f"  Tavily collection failed: {e}")
+            log.warning(f"  Tavily failed: {e}")
     else:
-        log.info("  Tavily:  skipped")
+        log.info("  Tavily: skipped")
 
-    if not args.skip_news:
+    if not skip_news:
         try:
             news = NewsCollector(cfg)
-            news_items = news.collect(all_topics)
-            log.info(f"  News:    {len(news_items)} items")
-            raw_items.extend(news_items)
+            items = news.collect(all_topics)
+            log.info(f"  News: {len(items)} items")
+            raw_items.extend(items)
         except Exception as e:
-            log.warning(f"  News collection failed: {e}")
+            log.warning(f"  News failed: {e}")
     else:
-        log.info("  News:    skipped")
+        log.info("  News: skipped")
 
-    log.info(f"  Total raw items collected: {len(raw_items)}")
+    log.info(f"  Total raw items: {len(raw_items)}")
 
-    # ── Step 3: Dedup against memory ──────────────────────────────────────────
-    log.info("\n[3/6] Deduplicating against memory...")
-    new_items = store.filter_seen(
-        raw_items,
-        window_days=cfg["memory"]["dedup_window_days"]
-    )
+    # ── 3. Dedup ───────────────────────────────────────────────────────────────
+    log.info("\n[3/5] Deduplicating...")
+    new_items = store.filter_seen(raw_items, window_days=cfg["memory"]["dedup_window_days"])
     log.info(f"  {len(raw_items) - len(new_items)} duplicates removed — "
-             f"{len(new_items)} new items remain")
+             f"{len(new_items)} new items")
 
-    # ── Step 4: LLM Analysis ───────────────────────────────────────────────────
-    log.info("\n[4/6] Running LLM analysis...")
-    if not new_items:
-        log.info("  No new items to analyse.")
-        findings = []
-    else:
+    # ── 4. Analyse ─────────────────────────────────────────────────────────────
+    log.info("\n[4/5] Running LLM analysis...")
+    findings = []
+    if new_items:
         analyser = LLMAnalyser(cfg)
         findings = analyser.analyse(new_items, feedback_context)
-        log.info(f"  LLM produced {len(findings)} structured findings")
+        log.info(f"  {len(findings)} findings produced")
+        if findings:
+            store.save_findings(findings)
+            log.info("  Findings saved to database")
+    else:
+        log.info("  No new items to analyse")
 
-        # Save findings to memory
-        store.save_findings(findings)
-        log.info("  Findings saved to memory store")
-
-    # ── Step 5: Build HTML report ──────────────────────────────────────────────
-    log.info("\n[5/6] Building HTML report...")
+    # ── 5. Report + Email ──────────────────────────────────────────────────────
+    log.info("\n[5/5] Building report and sending email...")
     builder = ReportBuilder(cfg)
-    output_path = builder.build(findings, all_topics)
+    html_content, output_path = builder.build(findings, all_topics)
     log.info(f"  Report written to: {os.path.abspath(output_path)}")
 
-    # ── Step 6: Send email report ──────────────────────────────────────────────
-    log.info("\n[6/6] Sending email report...")
-    if args.no_email:
-        log.info("  Email: skipped (--no-email flag set)")
-    else:
+    try:
         sender = EmailSender(cfg)
-        sender.send(findings, output_path, all_topics)
+        sent = sender.send_report(html_content, len(findings))
+        if sent:
+            log.info("  Email sent successfully")
+    except Exception as e:
+        log.warning(f"  Email sending failed: {e}")
 
     log.info("\n" + "=" * 60)
-    if findings:
-        log.info(f"  Done — {len(findings)} findings in report.")
-    else:
-        log.info("  Done — no new findings today.")
-    log.info(f"  Open: {os.path.abspath(output_path)}")
+    log.info(f"  Done — {len(findings)} findings. Report: {os.path.abspath(output_path)}")
     log.info("=" * 60 + "\n")
 
 
+# ── CLI entry point ────────────────────────────────────────────────────────────
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Run the business research agent.")
+    parser.add_argument("--topics", nargs="+", metavar="TOPIC", default=[])
+    parser.add_argument("--config", default="config.yaml")
+    parser.add_argument("--skip-reddit", action="store_true")
+    parser.add_argument("--skip-news", action="store_true")
+    parser.add_argument("--skip-tavily", action="store_true")
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    main()
+    args = parse_args()
+    run_pipeline(
+        extra_topics=args.topics,
+        skip_reddit=args.skip_reddit,
+        skip_news=args.skip_news,
+        skip_tavily=args.skip_tavily,
+    )

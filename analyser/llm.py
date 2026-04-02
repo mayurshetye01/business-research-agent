@@ -178,7 +178,7 @@ Return ONLY the JSON array. Nothing else."""
         lines = [
             f"Here are {len(items)} raw items collected today. Analyse them and return findings.\n",
             "=" * 60,
-            ]
+        ]
 
         total_chars = 0
         included = 0

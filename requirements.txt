@@ -2,12 +2,11 @@ anthropic>=0.25.0
 google-genai>=0.8.0
 praw>=7.7.0
 tavily-python>=0.3.0
-requests>=2.33.1
+requests>=2.31.0
 pyyaml>=6.0
-
-# Cloud deployment & email
+psycopg2-binary>=2.9.9
 flask>=3.0.0
-gunicorn>=21.2.0
-psycopg2-binary>=2.9.0
-sendgrid>=6.11.0
-
+apscheduler>=3.10.4
+pytz>=2024.1
+python-dotenv>=1.0.0
+resend>=0.8.0
