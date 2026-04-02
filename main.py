@@ -40,6 +40,19 @@ def load_config(path: str = "config.yaml") -> dict:
     if _cfg is None:
         with open(path, "r") as f:
             _cfg = yaml.safe_load(f)
+        # Override API keys from environment variables if set
+        api_keys = _cfg.get("api_keys", {})
+        env_map = {
+            "gemini": "GEMINI_API_KEY",
+            "anthropic": "ANTHROPIC_API_KEY",
+            "tavily": "TAVILY_API_KEY",
+            "newsapi": "NEWSAPI_KEY",
+        }
+        for key, env_var in env_map.items():
+            env_val = os.environ.get(env_var)
+            if env_val:
+                api_keys[key] = env_val
+        _cfg["api_keys"] = api_keys
     return _cfg
 
 
