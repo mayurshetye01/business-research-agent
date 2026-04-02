@@ -71,7 +71,7 @@ def run_pipeline(
     from memory.store import MemoryStore
     from analyser.llm import LLMAnalyser
     from report.builder import ReportBuilder
-    from email.sender import EmailSender
+    from mailer.sender import EmailSender
 
     cfg = load_config()
 
