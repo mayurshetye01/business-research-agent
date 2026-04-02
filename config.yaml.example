@@ -104,3 +104,28 @@ memory:
   db_file: "agent_memory.db"
   dedup_window_days: 30
   max_feedback_context: 20
+
+# ─────────────────────────────────────────────
+#  Email Settings (Twilio SendGrid)
+#  Get a free API key at https://sendgrid.com
+#  Free tier: 100 emails/day forever.
+#  from_address MUST be a verified sender in your SendGrid account.
+# ─────────────────────────────────────────────
+email:
+  sendgrid_api_key: "YOUR_SENDGRID_API_KEY"
+  from_address: "you@example.com"       # Must match a verified SendGrid sender
+  from_name: "Business Research Agent"
+  recipients:
+    - "you@gmail.com"
+    - "wife@gmail.com"
+  subject_prefix: "Business Research Report"
+  max_findings_in_email: 5             # How many findings to show in the email body
+
+# ─────────────────────────────────────────────
+#  Feedback Base URL
+#  URL of the deployed Render web service.
+#  Used to generate 👍/👎 links in the email.
+#  Leave empty for local dev (feedback uses localhost:5001 instead).
+# ─────────────────────────────────────────────
+feedback_base_url: "https://research-agent-api.onrender.com"
+

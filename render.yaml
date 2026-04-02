@@ -1,0 +1,93 @@
+# render.yaml — Render Infrastructure-as-Code
+# Defines two services:
+#   1. research-agent-api  — always-on Flask web service (feedback links from email)
+#   2. research-agent-cron — daily cron job (runs main.py at 07:00 IST = 01:30 UTC)
+#
+# DATABASE_URL should point to your Neon PostgreSQL connection string.
+# All keys marked  sync: false  must be set manually in the Render dashboard.
+# See DEPLOYMENT.md for step-by-step setup instructions.
+
+services:
+
+  # ── Feedback API — always-on web service ─────────────────────────────────────
+  - type: web
+    name: research-agent-api
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 2 --bind 0.0.0.0:$PORT --timeout 60
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false          # Neon PostgreSQL connection string
+      - key: FEEDBACK_BASE_URL
+        sync: false          # Set AFTER first deploy: https://research-agent-api.onrender.com
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: REDDIT_CLIENT_ID
+        sync: false
+      - key: REDDIT_CLIENT_SECRET
+        sync: false
+      - key: REDDIT_USER_AGENT
+        sync: false
+      - key: NEWSAPI_KEY
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false          # Must be a verified sender in SendGrid
+      - key: EMAIL_RECIPIENTS
+        sync: false          # Comma-separated: you@gmail.com,wife@gmail.com
+      - key: BUSINESS_CONTEXT
+        sync: false
+      - key: BASE_TOPICS
+        sync: false          # Comma-separated topic strings
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+
+  # ── Daily Research Cron Job ───────────────────────────────────────────────────
+  - type: cron
+    name: research-agent-cron
+    env: python
+    buildCommand: pip install -r requirements.txt
+    schedule: "30 1 * * *"  # 07:00 IST (UTC+5:30) = 01:30 UTC
+    startCommand: python main.py
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: FEEDBACK_BASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: REDDIT_CLIENT_ID
+        sync: false
+      - key: REDDIT_CLIENT_SECRET
+        sync: false
+      - key: REDDIT_USER_AGENT
+        sync: false
+      - key: NEWSAPI_KEY
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_RECIPIENTS
+        sync: false
+      - key: BUSINESS_CONTEXT
+        sync: false
+      - key: BASE_TOPICS
+        sync: false
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+

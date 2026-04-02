@@ -4,6 +4,7 @@ Usage:
     python main.py
     python main.py --topics "solid state battery India" "agri cold storage Goa"
     python main.py --topics "water purification SME" --max-results 10
+    python main.py --no-email          # skip email even if SendGrid is configured
 """
 
 import argparse
@@ -12,14 +13,14 @@ import sys
 import os
 from datetime import datetime
 
-import yaml
-
 from collectors.reddit_collector import RedditCollector
 from collectors.tavily_collector import TavilyCollector
 from collectors.news_collector import NewsCollector
 from memory.store import MemoryStore
 from analyser.llm import LLMAnalyser
 from report.builder import ReportBuilder
+from config_loader import load_config
+from notifier.email_sender import EmailSender
 
 # ── Logging setup ─────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -30,10 +31,6 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-
-def load_config(path: str = "config.yaml") -> dict:
-    with open(path, "r") as f:
-        return yaml.safe_load(f)
 
 
 def parse_args():
@@ -73,6 +70,11 @@ def parse_args():
         action="store_true",
         help="Skip Tavily web search collection"
     )
+    parser.add_argument(
+        "--no-email",
+        action="store_true",
+        help="Skip sending the email report (overrides config even if SendGrid is set)"
+    )
     return parser.parse_args()
 
 
@@ -93,7 +95,7 @@ def main():
     log.info(f"Total topics to research: {len(all_topics)}")
 
     # ── Step 1: Initialise memory store ───────────────────────────────────────
-    log.info("\n[1/5] Initialising memory store...")
+    log.info("\n[1/6] Initialising memory store...")
     store = MemoryStore(cfg["memory"]["db_file"])
     store.init_db()
     feedback_context = store.get_feedback_context(
@@ -103,7 +105,7 @@ def main():
              f"{len(feedback_context['disliked'])} disliked items from history")
 
     # ── Step 2: Collect raw data ───────────────────────────────────────────────
-    log.info("\n[2/5] Collecting data from sources...")
+    log.info("\n[2/6] Collecting data from sources...")
     raw_items = []
 
     if not args.skip_reddit:
@@ -142,7 +144,7 @@ def main():
     log.info(f"  Total raw items collected: {len(raw_items)}")
 
     # ── Step 3: Dedup against memory ──────────────────────────────────────────
-    log.info("\n[3/5] Deduplicating against memory...")
+    log.info("\n[3/6] Deduplicating against memory...")
     new_items = store.filter_seen(
         raw_items,
         window_days=cfg["memory"]["dedup_window_days"]
@@ -151,7 +153,7 @@ def main():
              f"{len(new_items)} new items remain")
 
     # ── Step 4: LLM Analysis ───────────────────────────────────────────────────
-    log.info("\n[4/5] Running LLM analysis...")
+    log.info("\n[4/6] Running LLM analysis...")
     if not new_items:
         log.info("  No new items to analyse.")
         findings = []
@@ -165,10 +167,18 @@ def main():
         log.info("  Findings saved to memory store")
 
     # ── Step 5: Build HTML report ──────────────────────────────────────────────
-    log.info("\n[5/5] Building HTML report...")
+    log.info("\n[5/6] Building HTML report...")
     builder = ReportBuilder(cfg)
     output_path = builder.build(findings, all_topics)
     log.info(f"  Report written to: {os.path.abspath(output_path)}")
+
+    # ── Step 6: Send email report ──────────────────────────────────────────────
+    log.info("\n[6/6] Sending email report...")
+    if args.no_email:
+        log.info("  Email: skipped (--no-email flag set)")
+    else:
+        sender = EmailSender(cfg)
+        sender.send(findings, output_path, all_topics)
 
     log.info("\n" + "=" * 60)
     if findings:
