@@ -100,7 +100,9 @@ Copy `.env.example` to `.env` and fill in:
 | Variable | Description | Where to get it |
 |---|---|---|
 | `NEON_DATABASE_URL` | Neon PostgreSQL connection string | https://console.neon.tech → Connection string |
-| `RESEND_API_KEY` | Resend API key | https://resend.com → API Keys |
+| `BREVO_API_KEY` | Brevo API key | https://app.brevo.com → SMTP & API → API Keys |
+| `BREVO_SENDER_EMAIL` | Verified sender email in Brevo | https://app.brevo.com → Senders & IP → Senders |
+| `BREVO_SENDER_NAME` | Display name for sent emails | Any string, e.g. `Research Agent` (optional) |
 | `RENDER_APP_URL` | Your Render app public URL | Set after first Render deploy |
 | `RUN_TOKEN` | Secret token for /run endpoint | Make up any random string |
 
@@ -140,18 +142,25 @@ When Reddit API is approved:
 
 ---
 
-## Email Setup (Resend)
+## Email Setup (Brevo)
 
-1. Sign up at https://resend.com (free)
-2. Go to **API Keys** → Create key → copy to `RESEND_API_KEY` in `.env`
-3. Go to **Audiences** (or Settings) → **Verified Emails**
-4. Add and verify **your Gmail address** (click link in email)
-5. Add and verify **your wife's Gmail address** (she clicks the link)
-6. Update `email.recipients` in `config.yaml` with both Gmail addresses
+[Brevo](https://brevo.com) (formerly Sendinblue) sends via plain HTTPS (port 443),
+so it is never blocked by Render. Free tier: **300 emails/day, 9,000/month**.
+No custom domain needed — you only verify your sender *email address* once.
+You can immediately send to any recipient (your wife's Gmail, etc.).
 
-**Note:** On free tier without a custom domain, emails arrive from
-`onboarding@resend.dev`. This is expected. Both addresses must be verified
-in your Resend account before emails will be delivered.
+### One-time setup
+
+1. Sign up free at **https://app.brevo.com** (no credit card)
+2. Go to your name (top-right) → **SMTP & API** → **API Keys** → **Generate a new API key**
+   → copy it to `BREVO_API_KEY` in your env vars
+3. Go to **Senders & IP** → **Senders** → **Add a Sender**
+   → enter any email you own (e.g. your Gmail) → click the verification link Brevo sends you
+   → copy that email address to `BREVO_SENDER_EMAIL` in your env vars
+4. Update `email.recipients` in `config.yaml` with both Gmail addresses
+
+**Note:** Emails arrive from whatever sender address you verified in step 3.
+No spam issues — recipients don't need to do anything.
 
 ---
 
@@ -164,9 +173,11 @@ in your Resend account before emails will be delivered.
 2. Go to https://render.com → New → Web Service
 3. Connect your GitHub repo
 4. Render will detect `render.yaml` and auto-configure the service
-5. Go to **Environment** tab → add all 4 environment variables:
+5. Go to **Environment** tab → add all environment variables:
    - `NEON_DATABASE_URL`
-   - `RESEND_API_KEY`
+   - `BREVO_API_KEY`
+   - `BREVO_SENDER_EMAIL` → the email you verified in Brevo
+   - `BREVO_SENDER_NAME` → e.g. `Research Agent` (optional)
    - `RENDER_APP_URL` → set to `https://your-service-name.onrender.com`
    - `RUN_TOKEN` → any secret string you choose
 6. Also add your data source API keys as env vars OR keep them in `config.yaml`
@@ -271,7 +282,7 @@ Locally, set it to `http://localhost:5001` in your `.env`.
 |---|---|---|
 | Render Web Service | Always-on Flask + scheduler | Free |
 | Neon PostgreSQL | Persistent DB | Free |
-| Resend | 2 emails/day | Free (3,000/month limit) |
+| Brevo | 2 emails/day (300/day limit) | Free |
 | Gemini 2.0 Flash | ~10,000 tokens/run | Free |
 | Claude Opus | ~10,000 tokens/run | ~$0.20/run |
 | Tavily | ~30 searches/run | Free (1,000/month) |

@@ -21,8 +21,11 @@ import os
 import threading
 
 from flask import Flask, request, jsonify
+from dotenv import load_dotenv
 
 from memory.store import MemoryStore
+
+load_dotenv()
 
 log = logging.getLogger(__name__)
 

@@ -30,12 +30,12 @@ llm:
 #  Email Settings
 # ─────────────────────────────────────────────
 email:
-  # Both addresses must be verified in your Resend account (one-time setup).
-  # Go to https://resend.com → Audiences → Add verified email
+  # Emails are sent via Brevo HTTP API (port 443 — never blocked by Render).
+  # No custom domain required — just verify your sender email in Brevo.
+  # Set BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME as env vars.
   recipients:
     - "your.email@gmail.com"
     - "wife.email@gmail.com"
-  from_address: "Research Agent <onboarding@resend.dev>"
   subject_prefix: "📊 Daily Research Report"
 
 # ─────────────────────────────────────────────

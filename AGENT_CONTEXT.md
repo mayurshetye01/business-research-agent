@@ -100,10 +100,11 @@ the import in `main.py`.
 Render free tier has no persistent disk. SQLite would be wiped on every deploy.
 All persistence is via Neon. `MemoryStore` reads `NEON_DATABASE_URL` from env.
 
-### 4.7 Email sender uses Resend HTTP API
-Resend is used because Render free tier blocks outbound SMTP (ports 25/465/587).
-Resend free tier: 3,000 emails/month, no custom domain required.
-Recipients must be verified in the Resend dashboard (one-time setup).
+### 4.7 Email sender uses Brevo HTTP API
+Brevo is used because Render free tier blocks all outbound SMTP ports (25/465/587).
+Brevo sends via HTTPS (port 443) — never blocked. Free tier: 300 emails/day.
+No custom domain required — only verify your sender email address in Brevo once.
+Env vars: BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME.
 
 ---
 
