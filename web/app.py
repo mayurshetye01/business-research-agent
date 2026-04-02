@@ -54,22 +54,24 @@ def health():
 def feedback():
     finding_id = request.args.get("id", "").strip()
     vote = request.args.get("vote", "").strip().lower()
+    user_id = request.args.get("user_id", "").strip()
 
-    if not finding_id or vote not in ("up", "down"):
+    if not finding_id or vote not in ("up", "down") or not user_id or not user_id.isdigit():
         return _html_page(
             "❌ Invalid request",
-            "The feedback link appears to be malformed. Please use the links in your email.",
+            "The feedback link appears to be malformed or missing user information. Please use the links in your email.",
             "#c0392b"
         ), 400
 
+    user_id = int(user_id)
     try:
         store = MemoryStore()
-        store.save_feedback(finding_id, vote)
+        store.save_feedback(finding_id, user_id, vote)
         emoji = "👍" if vote == "up" else "👎"
         message = "Marked as useful. The agent will surface more findings like this." \
             if vote == "up" else \
             "Marked as not relevant. The agent will deprioritise similar findings."
-        log.info(f"  Feedback saved: {finding_id} → {vote}")
+        log.info(f"  Feedback saved: {finding_id} (user {user_id}) → {vote}")
         return _html_page(f"{emoji} Feedback recorded", message, "#2d5a8e")
     except Exception as e:
         log.error(f"  Feedback error: {e}")

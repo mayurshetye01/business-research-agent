@@ -25,24 +25,25 @@ class ReportBuilder:
         base_url = os.environ.get("RENDER_APP_URL", "http://localhost:5001").rstrip("/")
         self.feedback_base_url = f"{base_url}/feedback"
 
-    def build(self, findings: List[Dict], topics_searched: List[str]) -> tuple:
+    def build(self, findings: List[Dict], topics_searched: List[str], user_id: int = None) -> tuple:
         """
         Returns (html_string, output_file_path).
         html_string is used for email; file is written for local inspection.
+        If user_id is provided, feedback links will include it.
         """
-        html = self._render_html(findings, topics_searched)
+        html = self._render_html(findings, topics_searched, user_id=user_id)
         with open(self.output_file, "w", encoding="utf-8") as f:
             f.write(html)
         return html, self.output_file
 
-    def _render_html(self, findings: List[Dict], topics: List[str]) -> str:
+    def _render_html(self, findings: List[Dict], topics: List[str], user_id: int = None) -> str:
         run_time = datetime.now().strftime("%A, %d %B %Y — %H:%M")
         summary_findings = findings[:self.max_summary]
         topics_str = ", ".join(topics[:8])
         finding_count = len(findings)
 
         summary_cards = "".join(self._summary_card(f) for f in summary_findings)
-        deep_cards = "".join(self._deep_card(f) for f in findings)
+        deep_cards = "".join(self._deep_card(f, user_id=user_id) for f in findings)
 
         no_findings_block = ""
         if not findings:
@@ -169,7 +170,7 @@ class ReportBuilder:
           <a class="deep-link" href="#deep-{finding_id}">Read full analysis ↓</a>
         </div>"""
 
-    def _deep_card(self, f: Dict) -> str:
+    def _deep_card(self, f: Dict, user_id: int = None) -> str:
         tag = f.get("relevance_tag", "🟡 Medium")
         tag_class = self._get_tag_class(tag)
         finding_id = f.get("id", "")
@@ -201,6 +202,9 @@ class ReportBuilder:
 
         up_url = f"{self.feedback_base_url}?id={finding_id}&vote=up"
         down_url = f"{self.feedback_base_url}?id={finding_id}&vote=down"
+        if user_id is not None:
+            up_url += f"&user_id={user_id}"
+            down_url += f"&user_id={user_id}"
 
         return f"""
         <div class="deep-card" id="deep-{finding_id}">

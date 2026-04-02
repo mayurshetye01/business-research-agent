@@ -20,6 +20,11 @@ from psycopg2.extensions import connection as PgConnection
 log = logging.getLogger(__name__)
 
 CREATE_TABLES_SQL = """
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS raw_items (
     id           TEXT PRIMARY KEY,
     title        TEXT,
@@ -40,20 +45,48 @@ CREATE TABLE IF NOT EXISTS findings (
     topics          JSONB,
     sources         JSONB,
     memory_note     TEXT,
-    created_at      TIMESTAMPTZ DEFAULT NOW(),
-    feedback        TEXT DEFAULT NULL
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+    -- feedback column deprecated
 );
 
 CREATE TABLE IF NOT EXISTS feedback_log (
     finding_id  TEXT,
+    user_id     INTEGER REFERENCES users(id),
     vote        TEXT,
     voted_at    TIMESTAMPTZ DEFAULT NOW(),
-    PRIMARY KEY (finding_id, voted_at)
+    PRIMARY KEY (finding_id, user_id)
 );
 """
 
 
 class MemoryStore:
+
+    def upsert_users_and_get_ids(self, emails: list) -> dict:
+        """
+        Upsert users from the given email list and return a mapping: email -> user_id
+        """
+        if not emails:
+            return {}
+        email_to_id = {}
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                # Upsert users
+                psycopg2.extras.execute_batch(
+                    cur,
+                    """
+                    INSERT INTO users (email) VALUES (%s)
+                    ON CONFLICT (email) DO NOTHING
+                    """,
+                    [(email,) for email in emails]
+                )
+                conn.commit()
+                # Fetch user ids
+                cur.execute(
+                    "SELECT id, email FROM users WHERE email = ANY(%s)", (emails,)
+                )
+                for user_id, email in cur.fetchall():
+                    email_to_id[email] = user_id
+        return email_to_id
 
     def __init__(self, cfg: dict = None):
         self.dsn = os.environ.get("NEON_DATABASE_URL")
@@ -136,24 +169,37 @@ class MemoryStore:
                 )
             conn.commit()
 
-    def save_feedback(self, finding_id: str, vote: str):
+    def save_feedback(self, finding_id: str, user_id: int, vote: str):
         with self._connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("UPDATE findings SET feedback=%s WHERE id=%s", (vote, finding_id))
+                # Insert or update feedback_log for this finding_id and user_id
                 cur.execute(
-                    "INSERT INTO feedback_log (finding_id, vote) VALUES (%s,%s) ON CONFLICT DO NOTHING",
-                    (finding_id, vote)
+                    """
+                    INSERT INTO feedback_log (finding_id, user_id, vote)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (finding_id, user_id) DO UPDATE SET vote=EXCLUDED.vote, voted_at=NOW()
+                    """,
+                    (finding_id, user_id, vote)
                 )
             conn.commit()
 
     def get_feedback_context(self, limit: int = 20) -> Dict:
+        # Aggregates feedback from feedback_log for analysis
         with self._connect() as conn:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute("SELECT title, topics FROM findings WHERE feedback='up' ORDER BY created_at DESC LIMIT %s", (limit,))
-                liked = [dict(r) for r in cur.fetchall()]
-                cur.execute("SELECT title, topics FROM findings WHERE feedback='down' ORDER BY created_at DESC LIMIT %s", (limit,))
-                disliked = [dict(r) for r in cur.fetchall()]
-        return {"liked": liked, "disliked": disliked}
+                # Example: get findings with at least one 'up' or 'down' vote
+                cur.execute("""
+                    SELECT f.title, f.topics,
+                        SUM(CASE WHEN fl.vote = 'up' THEN 1 ELSE 0 END) AS upvotes,
+                        SUM(CASE WHEN fl.vote = 'down' THEN 1 ELSE 0 END) AS downvotes
+                    FROM findings f
+                    LEFT JOIN feedback_log fl ON f.id = fl.finding_id
+                    GROUP BY f.id
+                    ORDER BY f.created_at DESC
+                    LIMIT %s
+                """, (limit,))
+                feedback_summary = [dict(r) for r in cur.fetchall()]
+        return {"feedback_summary": feedback_summary}
 
     def get_finding_by_id(self, finding_id: str) -> Dict:
         with self._connect() as conn:

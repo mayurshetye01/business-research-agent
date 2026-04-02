@@ -93,8 +93,10 @@ def run_pipeline(
     feedback_context = store.get_feedback_context(
         limit=cfg["memory"]["max_feedback_context"]
     )
-    log.info(f"  {len(feedback_context['liked'])} liked / "
-             f"{len(feedback_context['disliked'])} disliked in history")
+    feedback_summary = feedback_context.get("feedback_summary", [])
+    total_up = sum(f.get("upvotes", 0) for f in feedback_summary)
+    total_down = sum(f.get("downvotes", 0) for f in feedback_summary)
+    log.info(f"  {total_up} upvotes / {total_down} downvotes in feedback history")
 
     # ── 2. Collect ─────────────────────────────────────────────────────────────
     log.info("\n[2/5] Collecting data...")
@@ -154,19 +156,37 @@ def run_pipeline(
     else:
         log.info("  No new items to analyse")
 
-    # ── 5. Report + Email ──────────────────────────────────────────────────────
-    log.info("\n[5/5] Building report and sending email...")
-    builder = ReportBuilder(cfg)
-    html_content, output_path = builder.build(findings, all_topics)
-    log.info(f"  Report written to: {os.path.abspath(output_path)}")
 
-    try:
-        sender = EmailSender(cfg)
-        sent = sender.send_report(html_content, len(findings))
-        if sent:
-            log.info("  Email sent successfully")
-    except Exception as e:
-        log.warning(f"  Email sending failed: {e}")
+    # Upsert users and get user_id mapping
+    recipients = cfg.get("email", {}).get("recipients", [])
+    email_to_id = store.upsert_users_and_get_ids(recipients)
+
+    log.info("\n[5/5] Building personalized reports and sending emails...")
+    builder = ReportBuilder(cfg)
+    sender = EmailSender(cfg)
+    all_sent = True
+    for recipient in recipients:
+        user_id = email_to_id.get(recipient)
+        if user_id is None:
+            log.warning(f"  No user_id found for recipient {recipient}, skipping.")
+            all_sent = False
+            continue
+        # Use a unique output file per recipient
+        safe_email = recipient.replace('@', '_at_').replace('.', '_')
+        builder.output_file = f"report-{safe_email}.html"
+        html_content, output_path = builder.build(findings, all_topics, user_id=user_id)
+        log.info(f"  Report for {recipient} written to: {os.path.abspath(output_path)}")
+        try:
+            # Send only to the current recipient
+            sender.recipients = [recipient]
+            sent = sender.send_report(html_content, len(findings))
+            if sent:
+                log.info(f"  Email sent successfully to {recipient}")
+            else:
+                all_sent = False
+        except Exception as e:
+            log.warning(f"  Email sending failed for {recipient}: {e}")
+            all_sent = False
 
     log.info("\n" + "=" * 60)
     log.info(f"  Done — {len(findings)} findings. Report: {os.path.abspath(output_path)}")
