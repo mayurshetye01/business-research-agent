@@ -29,11 +29,11 @@ class NewsCollector:
 
         # Fixed India business queries
         india_queries = [
-            "India EV battery business 2025",
-            "India solar energy opportunity",
-            "India SME manufacturing",
-            "India startup opportunity rural",
-            "Goa business investment",
+            "India EV opportunity 2025/2026",
+            "India solar energy opportunity 2025/2026",
+            "India SME manufacturing 2025/2026",
+            "India startup opportunity rural 2025/2026",
+            "Goa business investment 2025/2026",
         ]
 
         # Combine with user topics (first 5 to stay within rate limits)

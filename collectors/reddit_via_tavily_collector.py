@@ -20,14 +20,14 @@ log = logging.getLogger(__name__)
 
 # Reddit-targeted search queries — focused on complaints and unmet needs
 REDDIT_DISCOVERY_QUERIES = [
-    "site:reddit.com india EV battery problem complaint",
-    "site:reddit.com india solar energy problem SME",
-    "site:reddit.com r/indianbusiness opportunity gap 2025",
-    "site:reddit.com r/india small business problem unmet need",
-    "site:reddit.com r/IndiaInvestments manufacturing opportunity",
-    "site:reddit.com r/StartUpIndia idea gap rural india",
-    "site:reddit.com india rural infrastructure complaint",
-    "site:reddit.com india energy storage problem",
+    "site:reddit.com india EV problem complaint 2025/2026",
+    "site:reddit.com india solar energy problem SME 2025/2026",
+    "site:reddit.com r/indianbusiness opportunity gap 2025/2026",
+    "site:reddit.com r/india small business problem unmet need 2025/2026",
+    "site:reddit.com r/IndiaInvestments manufacturing opportunity 2025/2026",
+    "site:reddit.com r/StartUpIndia idea gap rural india 2025/2026",
+    "site:reddit.com india rural infrastructure complaint 2025/2026",
+    "site:reddit.com india energy storage problem 2025/2026",
 ]
 
 

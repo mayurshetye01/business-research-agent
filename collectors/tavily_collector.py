@@ -30,12 +30,12 @@ class TavilyCollector:
 
         # Fixed discovery queries — focused on finding pain points and opportunities
         discovery_queries = [
-            "India small business problem 2025 unmet need",
-            "India manufacturing opportunity SME 2025",
-            "India EV battery startup opportunity",
-            "India solar energy problem complaint",
-            "rural India infrastructure gap opportunity",
-            "LinkedIn India entrepreneur problem 2025",
+            "India small business problem unmet need 2025/2026",
+            "India manufacturing opportunity SME 2025/2026",
+            "India EV startup opportunity 2025/2026",
+            "India solar energy problem complaint 2025/2026",
+            "rural India infrastructure gap opportunity 2025/2026",
+            "LinkedIn India entrepreneur problem 2025/2026",
         ]
         all_queries.extend(discovery_queries)
 
