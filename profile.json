@@ -1,0 +1,12 @@
+{
+  "team_name": "Mayur & Anura",
+  "combined_skills": ["IT", "engineering", "sales", "customer service"],
+  "total_available_capital_inr": 1500000,
+  "total_time_per_week_hours": 80,
+  "shared_interests": ["sustainability", "SME", "engineering", "technology"],
+  "location": "Goa, India",
+  "preferred_roles": {
+    "tech_operations": "Mayur",
+    "marketing_sales": "Anura"
+  }
+}

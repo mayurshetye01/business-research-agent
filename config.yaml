@@ -1,118 +1,157 @@
-# ─────────────────────────────────────────────
-#  Research Agent — Configuration
-#  API keys for data sources go here.
-#  Secrets (DB, email API key, tokens) go in .env — NOT here.
-# ─────────────────────────────────────────────
+# Data Sources Configuration for Business Idea Generator
 
-# ── Data Source API Keys ──────────────────────
-# These values are now expected from environment variables (see .env.example):
-#   GEMINI_API_KEY, ANTHROPIC_API_KEY, TAVILY_API_KEY, NEWSAPI_KEY
-api_keys:
-  gemini: "YOUR_GEMINI_API_KEY"         # Overridden by $GEMINI_API_KEY — https://aistudio.google.com/app/apikey
-  anthropic: "YOUR_ANTHROPIC_API_KEY"   # Overridden by $ANTHROPIC_API_KEY — https://console.anthropic.com
-  tavily: "YOUR_TAVILY_API_KEY"         # Overridden by $TAVILY_API_KEY — https://tavily.com
-  newsapi: "YOUR_NEWSAPI_KEY"           # Overridden by $NEWSAPI_KEY — https://newsapi.org
-
-  # Reddit (leave blank until API approved — agent uses Reddit-via-Tavily instead)
-  reddit_client_id: ""
-  reddit_client_secret: ""
-  reddit_user_agent: "research_agent/1.0 by YOUR_REDDIT_USERNAME"
-
-# ─────────────────────────────────────────────
-#  LLM Settings
-# ─────────────────────────────────────────────
-llm:
-  provider: "gemini"                  # "gemini" (free) or "claude" (paid, more accurate)
-  gemini_model: "gemini-3-flash-preview"
-  claude_model: "claude-opus-4-6"
-  max_tokens: 4000
-  temperature: 0.3
-
-# ─────────────────────────────────────────────
-#  Email Settings
-# ─────────────────────────────────────────────
-email:
-  # Both addresses must be verified in your Resend account (one-time setup).
-  # Go to https://resend.com → Audiences → Add verified email
-  recipients:
-    - "mayurshetye01@gmail.com"
-    - "pangamanura@gmail.com"
-  from_address: "Research Agent <onboarding@resend.dev>"
-  subject_prefix: "📊 Daily Research Report"
-
-# ─────────────────────────────────────────────
-#  Business Context (injected into every LLM call)
-#  Update this as your thinking evolves.
-# ─────────────────────────────────────────────
-business_context: |
-  I am an IT engineer currently working in Germany, planning to move to Goa, India in 6 months.
-  I am researching business opportunities to start with my wife, also an IT engineer.
-  Budget: 10-15 lakh INR. Team: 2 people (max 3 workers).
-  Key interest areas: EV battery diagnostics, second-life EV batteries, solar performance
-  monitoring, solar-powered cold storage, small-scale manufacturing, SME opportunities in India.
-  NOT interested in: tech startups, EV charging stations, solar installation.
-  I want to discover NEW opportunities I haven't thought of yet.
-  Particularly interested in unmet needs, market gaps, and problems people are complaining about.
-  IT/software engineering background — can build tools, dashboards, and automation.
-
-# ─────────────────────────────────────────────
-#  Base Topics (researched on every run)
-# ─────────────────────────────────────────────
-base_topics:
-  - "EV battery second life India"
-  - "solar monitoring India SME"
-  - "EV battery reconditioning India"
-  - "India rural infrastructure opportunity"
-  - "India manufacturing SME 2025"
-  - "India climate energy storage startup"
-  - "Goa business opportunity"
-  - "India unmet needs small business"
-
-# ─────────────────────────────────────────────
-#  Reddit Settings (used when API is approved)
-# ─────────────────────────────────────────────
+# Reddit sources
 reddit:
+  enabled: true
   subreddits:
-    - "india"
-    - "IndiaInvestments"
-    - "indianbusiness"
-    - "StartUpIndia"
-    - "solar"
-    - "EVIndia"
-    - "bangalore"
-    - "entrepreneur"
-  posts_per_subreddit: 25
-  min_score: 5
+    - name: "IndiaBusiness"
+      limit: 5
+      time_filter: "day"
+    - name: "india"
+      limit: 5
+      time_filter: "day"
+    - name: "IndiaInvestments"
+      limit: 5
+      time_filter: "day"
+    - name: "solar"
+      limit: 5
+      time_filter: "day"
+    - name: "SolarInIndia"
+      limit: 5
+      time_filter: "week"   # low-volume sub, week gives more results
+    - name: "electricvehicles"
+      limit: 5
+      time_filter: "week"
+    - name: "evindia"
+      limit: 5
+      time_filter: "day"
+    - name: "manufacturing"
+      limit: 5
+      time_filter: "week"
+    - name: "entrepreneur"
+      limit: 5
+      time_filter: "day"
+    - name: "LegalAdviceIndia"
+      limit: 5
+      time_filter: "day"
+    - name: "FrugalIndian"
+      limit: 5
+      time_filter: "day"
+  user_agent: "BusinessIdeaBot/1.0"
 
-# ─────────────────────────────────────────────
-#  News Settings
-# ─────────────────────────────────────────────
-news:
-  country: "in"
-  language: "en"
-  articles_per_topic: 5
+# Hacker News sources
+hackernews:
+  enabled: true
+  story_types:
+    - type: "topstories"
+      limit: 5
+    - type: "newstories"
+      limit: 3
+    - type: "beststories"
+      limit: 2
 
-# ─────────────────────────────────────────────
-#  Tavily Web Search Settings
-# ─────────────────────────────────────────────
-tavily:
-  results_per_query: 5
-  search_depth: "advanced"
-  include_domains: []
-  exclude_domains:
-    - "wikipedia.org"
+# Google News sources
+google_news:
+  enabled: true
+  queries:
 
-# ─────────────────────────────────────────────
-#  Report Settings
-# ─────────────────────────────────────────────
-report:
-  output_file: "report.html"
-  max_findings_in_summary: 5
-  title: "Business Research Report"
+    # --- INDIA MACRO & POLICY ---
+    - query: "India+business+opportunities+2026"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "India+government+schemes+MSME+2026"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "India+tier+3+city+infrastructure+development"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "Make+in+India+manufacturing+opportunities"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "PLI+scheme+India+new+sectors"
+      limit: 5
+      language: "en"
+      country: "IN"
 
-# ─────────────────────────────────────────────
-#  Memory / Dedup Settings
-# ─────────────────────────────────────────────
-memory:
-  dedup_window_days: 30
-  max_feedback_context: 20
+    # --- INDIA SOLAR & CLEAN ENERGY ---
+    - query: "India+rooftop+solar+business+opportunity"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "PM+Surya+Ghar+scheme+progress+2026"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "India+solar+energy+rural+electrification"
+      limit: 5
+      language: "en"
+      country: "IN"
+
+    # --- INDIA EV ---
+    - query: "India+electric+vehicle+adoption+2026"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "EV+charging+infrastructure+India+tier+2+tier+3"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "electric+two+wheeler+three+wheeler+India+market"
+      limit: 5
+      language: "en"
+      country: "IN"
+
+    # --- INDIA STARTUPS & SME ---
+    - query: "India+startup+funding+trends+2026"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "MSME+India+growth+challenges+2026"
+      limit: 5
+      language: "en"
+      country: "IN"
+    - query: "India+D2C+brand+opportunities"
+      limit: 5
+      language: "en"
+      country: "IN"
+
+    # --- US & GLOBAL TRENDS (signals for future India opportunities) ---
+    - query: "emerging+technologies+business+2026"
+      limit: 5
+      language: "en"
+      country: "US"
+    - query: "manufacturing+automation+SME+trends"
+      limit: 5
+      language: "en"
+      country: "US"
+    - query: "solar+energy+business+opportunities+2026"
+      limit: 5
+      language: "en"
+      country: "US"
+    - query: "EV+supply+chain+opportunities+2026"
+      limit: 5
+      language: "en"
+      country: "US"
+    - query: "startup+trends+deep+tech+2026"
+      limit: 5
+      language: "en"
+      country: "US"
+
+# Optional: Additional sources (commented out)
+# twitter:
+#   enabled: false
+#   queries:
+#     - "startup trends"
+#     - "business ideas"
+#   limit: 10
+
+# linkedin:
+#   enabled: false
+#   hashtags:
+#     - "entrepreneurship"
+#     - "innovation"
+#   limit: 5
