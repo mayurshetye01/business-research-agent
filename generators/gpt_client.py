@@ -15,16 +15,10 @@ DEFAULT_MODEL = "gpt-5-nano"
 
 def call_gpt(prompt: str, model: str = DEFAULT_MODEL) -> str:
     try:
-        messages: list[ChatCompletionMessageParam] = [
-            {"role": "system", "content": "You are a creative business idea generator. Always output valid JSON."},
-            {"role": "user", "content": prompt}
-        ]
-        response = client.chat.completions.create(
+        response = client.responses.create(
             model=model,
-            messages=messages,
-            #temperature=0.85,
-            #max_tokens=2048,
+            input=prompt
         )
-        return response.choices[0].message.content
+        return response.output_text
     except Exception as e:
         raise RuntimeError(f"OpenAI API call failed: {e}")
