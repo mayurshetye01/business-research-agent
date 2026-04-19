@@ -1,83 +1,38 @@
-#!/usr/bin/env python3
-"""
-Daily Business Idea Generator for Couples - Main Entry Point
-"""
-import argparse
-from datetime import datetime
-from pathlib import Path
+# main.py
+# Entry point — orchestrates the full pipeline in sequence.
+# Handles all errors and triggers failure email if anything goes wrong.
 
-from database import init_db, add_feedback
-from collectors import collect_all_trends  # Changed: use centralized collector
-from generators import build_prompt, call_gpt
-from storage import save_output
+import traceback
+from scraper import scrape_all
+from filter import prepare_signals
+from llm import generate_ideas
+from email_sender import send_ideas_email, send_error_email
+from storage import initialise_db, fetch_past_idea_titles, save_idea_titles
 
-PROFILE_PATH = Path("profile.json")
 
-def load_profile():
-    """Load user profile from JSON file."""
-    if not PROFILE_PATH.exists():
-        raise FileNotFoundError(f"Missing {PROFILE_PATH}")
-    import json
-    with open(PROFILE_PATH, "r") as f:
-        return json.load(f)
+def run():
+    initialise_db()
 
-def generate():
-    """Generate daily business ideas."""
-    # Collect trends using config.yaml (all sources handled automatically)
-    trends = collect_all_trends()
+    past_ideas = fetch_past_idea_titles()
 
-    if not trends:
-        print("⚠️ Warning: No trends collected. Using fallback mode.")
-        trends = ["No fresh data today. Use general knowledge about emerging technologies."]
+    raw_signals = scrape_all()
 
-    print("📋 Loading your joint profile...")
-    profile = load_profile()
+    filtered_signals = prepare_signals(raw_signals)
 
-    print("🧠 Building prompt with feedback memory...")
-    prompt = build_prompt(trends, profile)
+    ideas_text, idea_titles = generate_ideas(filtered_signals, past_ideas)
 
-    print("🤖 Calling GPT-4o API – may take 20-40 seconds...")
-    raw_output = call_gpt(prompt)
+    send_ideas_email(ideas_text)
 
-    today = datetime.now().strftime("%Y-%m-%d")
-    print(f"💾 Saving ideas for {today}...")
-    save_output(raw_output, today)
+    save_idea_titles(idea_titles)
 
-    print("\n🎉 Generation complete! Use the following command to rate ideas:")
-    print(f"   python main.py rate --date {today} --idea 1 --vote up --user YourName")
-    print("   (replace 1 with idea number, up/down, and your name)\n")
-
-def rate_command(args):
-    """Handle rating: python main.py rate --date YYYY-MM-DD --idea N --vote up --user Name"""
-    vote = 1 if args.vote.lower() == "up" else 0
-    add_feedback(args.date, args.idea, args.user, vote)
-
-def main():
-    parser = argparse.ArgumentParser(description="Business Idea Generator for Couples")
-    subparsers = parser.add_subparsers(dest="command", help="Subcommands")
-
-    # Generate command (default)
-    gen_parser = subparsers.add_parser("generate", help="Generate daily ideas")
-    gen_parser.set_defaults(func=lambda args: generate())
-
-    # Rate command
-    rate_parser = subparsers.add_parser("rate", help="Rate an idea")
-    rate_parser.add_argument("--date", required=True, help="Date in YYYY-MM-DD format")
-    rate_parser.add_argument("--idea", type=int, required=True, help="Idea number (1-5)")
-    rate_parser.add_argument("--vote", required=True, choices=["up", "down"], help="up or down")
-    rate_parser.add_argument("--user", required=True, help="Your name (e.g., Alex or Jamie)")
-    rate_parser.set_defaults(func=rate_command)
-
-    args = parser.parse_args()
-
-    # Initialize database on first run
-    init_db()
-
-    if hasattr(args, "func"):
-        args.func(args)
-    else:
-        # Default to generate if no subcommand
-        generate()
 
 if __name__ == "__main__":
-    main()
+    try:
+        run()
+    except Exception:
+        error_details = traceback.format_exc()
+        try:
+            send_error_email(error_details)
+        except Exception as email_error:
+            print(f"Failed to send error email: {email_error}")
+        raise

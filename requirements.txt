@@ -1,7 +1,6 @@
-requests
+httpx
+beautifulsoup4
+pytrends
+google-genai
+psycopg2-binary
 python-dotenv
-pyyaml
-openai
-
-# For GPT-4o, ensure you have an OpenAI API key in your .env file as OPENAI_API_KEY
-# The deepseek_client.py is deprecated in favor of gpt_client.py

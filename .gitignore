@@ -1,3 +1,5 @@
 /.idea/
 /.env
 /report.html
+__pycache__/
+*.pyc
