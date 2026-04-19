@@ -11,6 +11,7 @@ from storage import initialise_db, fetch_past_idea_titles, save_idea_titles
 
 
 def run():
+    print("Initialising ...")
     initialise_db()
 
     past_ideas = fetch_past_idea_titles()
@@ -19,11 +20,15 @@ def run():
 
     filtered_signals = prepare_signals(raw_signals)
 
+    print("Generating ideas...")
     ideas_text, idea_titles = generate_ideas(filtered_signals, past_ideas)
 
+    print("Sending emails...")
     send_ideas_email(ideas_text)
 
     save_idea_titles(idea_titles)
+
+    print("Run completed successfully.")
 
 
 if __name__ == "__main__":

@@ -90,6 +90,10 @@ def extract_idea_titles(llm_output: str) -> list[str]:
 
 def generate_ideas(signals: list[str], past_ideas: list[str]) -> tuple[str, list[str]]:
     prompt = build_prompt(signals, past_ideas)
+    print("*" * 40)
+    print(prompt)
+    print("*" * 40)
+
     output = call_llm(prompt)
     titles = extract_idea_titles(output)
     return output, titles
