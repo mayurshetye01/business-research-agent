@@ -28,7 +28,7 @@ IDEAS_TABLE = "sent_ideas"
 # LLM — selected via LLM_MODEL_TYPE env variable ("gemini", "openai", "claude")
 # ---------------------------------------------------------------------------
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = "gemini-2.0-flash"
+GEMINI_MODEL = "gemini-3-flash-preview"
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 OPENAI_MODEL = "gpt-4o-mini"
