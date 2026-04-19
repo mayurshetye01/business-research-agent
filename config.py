@@ -130,19 +130,17 @@ You write in clear, direct prose — no bullet points, no tables, no scorecards.
 USER_PROMPT_TEMPLATE = """
 ## Who We Are
 
-We are a married couple — both IT engineers based in Sankhali, Goa, India.
+We are a married couple — both IT engineers with 12 years of experience based in Sankhali, Goa, India. We have worked in Germany for 4 years.
 
-**Husband:** Software engineer working from home. Can dedicate approximately half a day daily to the business alongside his job. Strong in technical implementation and operations.
+**Husband:** Software engineer working from home. Can dedicate approximately 6 hours a day daily to the business alongside his job. Strong in technical implementation and operations.
 
-**Wife:** Strong in sales, marketing, and organisation. Full-time operator from day one. Currently on parental leave.
+**Wife:** Strong in sales, marketing, and organisation. Full-time operator from day one.
 
-**Children:** Two (ages 1 and 3). Family support available — not a constraint on working hours.
+**Location:** Sankhali, Goa — a semi-urban inland town with a population of roughly 20,000 people. Located centrally in Goa, away from the coastal tourist belt. The town has a daily market with good footfall, a bus stand that draws passing traffic, and an industrial zone nearby. The population is predominantly Konkani-speaking Goan Hindu, spanning lower-middle to upper-middle class. Most working adults are a mix of government/PSU employees, small business owners, and private sector workers commuting to Mapusa, Panaji, Margao and Verna.
 
-**Location:** Sankhali, Goa — a semi-urban inland town with a population of roughly 10,000–30,000 people. Located centrally in Goa, away from the coastal tourist belt. The town has a daily market with good footfall, a bus stand that draws passing traffic, and an industrial zone nearby. The population is predominantly Konkani-speaking Goan Hindu, spanning lower-middle to upper-middle class. Most working adults are a mix of government/PSU employees, small business owners, and private sector workers commuting to Mapusa or Panaji.
+**Target market:** Sankhali, Bicholim, Mapusa, Panaji, and nearby interior Goa towns. B2C and local B2B. The coastal tourist belt is explicitly out of scope.
 
-**Target market:** Sankhali, Mapusa, Panaji, and nearby interior Goa towns. B2C and local B2B. The coastal tourist belt is explicitly out of scope.
-
-**Physical assets:** A family-owned shop/commercial space and a residential plot. These are not requirements — mention them only if a specific idea genuinely benefits from them.
+**Physical assets:** A family-owned shop and a residential plot. These are not requirements — mention them only if a specific idea genuinely benefits from them.
 
 **Startup budget:** ₹5–20 lakhs. Hard ceiling at ₹20 lakhs — do not suggest anything above this.
 
