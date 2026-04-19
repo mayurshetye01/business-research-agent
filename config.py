@@ -25,10 +25,16 @@ NEON_DATABASE_URL = os.getenv("NEON_DATABASE_URL")
 IDEAS_TABLE = "sent_ideas"
 
 # ---------------------------------------------------------------------------
-# LLM — Gemini (swap to Anthropic later by editing llm.py only)
+# LLM — selected via LLM_MODEL_TYPE env variable ("gemini", "openai", "claude")
 # ---------------------------------------------------------------------------
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GEMINI_MODEL = "gemini-2.0-flash"
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+OPENAI_MODEL = "gpt-4o-mini"
+
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+ANTHROPIC_MODEL = "claude-sonnet-4-6"
 
 # ---------------------------------------------------------------------------
 # Google Trends

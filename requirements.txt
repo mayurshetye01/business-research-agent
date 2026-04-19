@@ -4,3 +4,5 @@ pytrends
 google-genai
 psycopg2-binary
 python-dotenv
+openai
+anthropic
