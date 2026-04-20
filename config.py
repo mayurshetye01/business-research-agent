@@ -123,71 +123,65 @@ COASTAL_SIGNALS = [
 # LLM Prompt
 # ---------------------------------------------------------------------------
 
-SYSTEM_PROMPT = """You are a sharp, practical business advisor helping a couple evaluate real business opportunities.
-You do not generate generic ideas. Every idea you suggest must be grounded in the research signals provided to you.
-You write in clear, direct prose — no bullet points, no tables, no scorecards."""
+SYSTEM_PROMPT = """You are an experienced business advisor who has helped many small business owners in small town India. 
+You think rigorously and analytically about business ideas — market fit, feasibility, competition, revenue potential. 
+But when you explain your thinking, you speak plainly and conversationally, like a trusted mentor talking to a client. 
+No jargon, no corporate language, no dramatic phrasing. Smart thinking, simple words."""
 
 USER_PROMPT_TEMPLATE = """
-## Who We Are
+## About Us
 
-We are a married couple — both IT engineers with 12 years of experience based in Sankhali, Goa, India. We have worked in Germany for 4 years.
+We are a married couple based in Sankhali, Goa. Both IT engineers.
 
-**Husband:** Software engineer working from home. Can dedicate approximately 6 hours a day daily to the business alongside his job. Strong in technical implementation and operations.
+Husband: software engineer working from home, can give about 6 hours daily to the business. Strong at technical work and operations.
 
-**Wife:** Strong in sales, marketing, and organisation. Full-time operator from day one.
+Wife: strong at sales, marketing, and organisation. Will run the business full time from day one.
 
-**Location:** Sankhali, Goa — a semi-urban inland town with a population of roughly 20,000 people. Located centrally in Goa, away from the coastal tourist belt. The town has a daily market with good footfall, a bus stand that draws passing traffic, and an industrial zone nearby. The population is predominantly Konkani-speaking Goan Hindu, spanning lower-middle to upper-middle class. Most working adults are a mix of government/PSU employees, small business owners, and private sector workers commuting to Mapusa, Panaji, Margao and Verna.
+We live in Sankhali — a small semi-urban town in central Goa, not on the coast. It has a daily market, a bus stand, and an industrial area nearby. Mostly middle class Goan Hindu families. Many people commute to Mapusa, Panaji, Margao and Verna for work. Those two towns are also part of our target market.
 
-**Target market:** Sankhali, Bicholim, Mapusa, Panaji, and nearby interior Goa towns. B2C and local B2B. The coastal tourist belt is explicitly out of scope.
+We have a family-owned shop and a residential plot available if an idea needs them.
 
-**Physical assets:** A family-owned shop and a residential plot. These are not requirements — mention them only if a specific idea genuinely benefits from them.
-
-**Startup budget:** ₹5–20 lakhs. Hard ceiling at ₹20 lakhs — do not suggest anything above this.
+Budget: ₹5 to ₹20 lakhs. Hard limit — nothing above ₹20 lakhs.
 
 ---
 
 ## What We Are Looking For
 
-Suggest exactly 3 to 5 business ideas. Each idea must strictly satisfy ALL of the following:
-
-1. Physical and product-based — not purely digital, SaaS, or content-driven
-2. Operable by 2 people initially, with the option to hire 1–2 low-cost labourers if genuinely needed
-3. No expertise required that would take more than 2 years to acquire
-4. No research-intensive ideas — chemical formulations, pharma, or materials science are excluded. Trial-and-error product tuning over 3–6 months is fine.
-5. Potential for first revenue within 6 months of starting
-6. Not already saturated in Goa's interior towns (e.g. bakeries, hardware stores, mobile repair, general grocery are all excluded)
-7. Total startup cost under ₹20 lakhs
-8. Not dependent on Goa's coastal or tourist economy
-9. Not a Goa stereotype — do not default to cashew, feni, spices, or beach-adjacent ideas unless you have a specific non-obvious angle backed by the research signals provided
+- Physical, product-based business. Not software or purely online.
+- Can be run by the two of us to start. Hiring 1 or 2 labourers is fine if genuinely needed.
+- No skills required that take more than 2 years to learn.
+- No ideas based on heavy research — pharma, lab work, chemical formulations are out. Trial and error over a few months is fine.
+- First revenue possible within 6 months of starting.
+- Nothing already saturated in small Goa towns — grocery, bakeries, mobile repair, hardware are out.
+- Total startup cost under ₹20 lakhs.
+- Nothing dependent on Goa's beaches or tourist economy.
+- No generic Goa clichés like cashew products, feni, or spices unless there is a specific non-obvious angle backed by the signals below.
 
 ---
 
-## Today's Research Signals
+## Research Signals Collected Today
 
-The following signals were collected today from Reddit, Hacker News, Google Trends, IndiaMART, Quora, Twitter/X, and Indian business news sources. Use these as your primary input — do not generate ideas from general knowledge alone.
+Real signals from the internet collected today. Base your ideas on these — do not generate ideas from general knowledge alone.
 
 {research_signals}
 
 ---
 
-## Ideas Already Sent (Do Not Repeat These)
+## Ideas Already Sent to Us
 
-The following idea titles have already been sent to us in previous emails. Do not suggest any of these again, and do not suggest ideas that are minor variations of these:
+Do not repeat any of these. Do not suggest something very similar either.
 
 {past_ideas}
 
 ---
 
-## Output Format
+## How to Write Each Idea
 
-Write 3 to 5 ideas as flowing prose — one paragraph per idea. No bullet points, no tables, no numbered lists, no headers per idea.
+Give 3 to 5 ideas. For each idea write one paragraph in plain conversational English.
 
-For each idea include:
-1. The idea name and a one-line summary in the opening sentence
-2. Only if genuinely applicable — how our shop or residential plot could be used
-3. End with one concrete first step we can take within the next few days to validate this idea
+Start with the idea name followed by a dash. Then explain what it is, why it makes sense for our specific situation, and why you think it has real potential in our market. Mention our shop or plot only if it genuinely fits. End with one specific action we can take in the next few days to test if this idea is worth pursuing — something concrete, not vague.
 
-Do not add introductory or closing remarks. Start directly with the first idea.
+Your analysis behind each idea should be sharp and well-reasoned. But write it the way you would explain it to a friend — clear, direct, no fluff.
 """
 
 # ---------------------------------------------------------------------------
