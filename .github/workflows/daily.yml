@@ -1,0 +1,35 @@
+name: Business Research Agent
+
+on:
+  schedule:
+    - cron: "30 1 * * *"  # 7:00 AM IST (1:30 AM UTC) daily
+  workflow_dispatch:        # Allows manual trigger from GitHub Actions UI
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run agent
+        env:
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_RECIPIENT_1: ${{ secrets.EMAIL_RECIPIENT_1 }}
+          EMAIL_RECIPIENT_2: ${{ secrets.EMAIL_RECIPIENT_2 }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          LLM_MODEL_TYPE: ${{ secrets.LLM_MODEL_TYPE }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python main.py
