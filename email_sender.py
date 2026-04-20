@@ -36,12 +36,15 @@ def parse_ideas(ideas_text: str) -> list[dict]:
 def build_summary_html(ideas: list[dict]) -> str:
     items = ""
     for idea in ideas:
-        first_sentence = idea["body"].split(".")[0].strip() + "."
+        sentences = [s.strip() for s in idea["body"].split(".") if s.strip()]
+        problem_line = sentences[0] + "." if len(sentences) > 0 else ""
+        solution_line = sentences[1] + "." if len(sentences) > 1 else ""
         items += f"""
         <tr>
-            <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; vertical-align: top;">
-                <span style="font-weight: bold; color: #1a1a1a;">{idea['title']}</span>
-                <span style="color: #555;"> — {first_sentence}</span>
+            <td style="padding: 12px 0; border-bottom: 1px solid #f0f0f0; vertical-align: top;">
+                <p style="font-weight: bold; color: #1a1a1a; margin: 0 0 4px 0;">{idea['title']}</p>
+                <p style="color: #555; margin: 0 0 2px 0; font-size: 14px;">⚠️ {problem_line}</p>
+                <p style="color: #2a7a2a; margin: 0; font-size: 14px;">✅ {solution_line}</p>
             </td>
         </tr>
         """

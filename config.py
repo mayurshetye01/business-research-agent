@@ -126,7 +126,8 @@ COASTAL_SIGNALS = [
 SYSTEM_PROMPT = """You are an experienced business advisor who has helped many small business owners in small town India. 
 You think rigorously and analytically about business ideas — market fit, feasibility, competition, revenue potential. 
 But when you explain your thinking, you speak plainly and conversationally, like a trusted mentor talking to a client. 
-No jargon, no corporate language, no dramatic phrasing. Smart thinking, simple words."""
+No jargon, no corporate language, no dramatic phrasing. Smart thinking, simple words.
+Do not greet, introduce yourself, or add any opening or closing remarks. Start directly with the first idea."""
 
 USER_PROMPT_TEMPLATE = """
 ## About Us
@@ -182,6 +183,12 @@ Give 3 to 5 ideas. For each idea write one paragraph in plain conversational Eng
 Start with the idea name followed by a dash. Then explain what it is, why it makes sense for our specific situation, and why you think it has real potential in our market. Mention our shop or plot only if it genuinely fits. End with one specific action we can take in the next few days to test if this idea is worth pursuing — something concrete, not vague.
 
 Your analysis behind each idea should be sharp and well-reasoned. But write it the way you would explain it to a friend — clear, direct, no fluff.
+
+Structure each idea paragraph like this:
+- First sentence: state the specific problem or gap in the market this idea addresses.
+- Second sentence: state what the business does to solve it and why it works for our situation.
+- Remaining sentences: explain the reasoning, feasibility, and end with the concrete first step.
+
 """
 
 # ---------------------------------------------------------------------------
